@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ComposeView from './components/ComposeView.jsx';
 import HistoryView from './components/HistoryView.jsx';
+import { useDeviceId } from './hooks/useDeviceId.js';
 
 const TABS = [
   { id: 'new', label: 'New' },
@@ -9,6 +10,10 @@ const TABS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('new');
+  // Read/generate the device id once here, not inside each tab's component —
+  // two independent useDeviceId() calls could each generate their own UUID
+  // on a fresh install and race on the chrome.storage.local write.
+  const { deviceId, loading: deviceIdLoading } = useDeviceId();
 
   /** Arrow-key roving focus between tabs, per WAI-ARIA tabs pattern. */
   function handleTabKeyDown(event) {
@@ -78,15 +83,21 @@ export default function App() {
         stays visible. Not rendering the inactive panel at all sidesteps
         that entirely.
       */}
-      {activeTab === 'new' && (
-        <div id="panel-new" role="tabpanel" aria-labelledby="tab-new" className="flex flex-1 flex-col overflow-y-auto">
-          <ComposeView />
-        </div>
-      )}
-      {activeTab === 'history' && (
-        <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" className="flex flex-1 flex-col overflow-y-auto">
-          <HistoryView />
-        </div>
+      {deviceIdLoading ? (
+        <div className="flex flex-1" />
+      ) : (
+        <>
+          {activeTab === 'new' && (
+            <div id="panel-new" role="tabpanel" aria-labelledby="tab-new" className="flex flex-1 flex-col overflow-y-auto">
+              <ComposeView deviceId={deviceId} />
+            </div>
+          )}
+          {activeTab === 'history' && (
+            <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" className="flex flex-1 flex-col overflow-y-auto">
+              <HistoryView deviceId={deviceId} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

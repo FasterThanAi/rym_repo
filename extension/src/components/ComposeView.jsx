@@ -1,12 +1,193 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { captureFromPage } from '../lib/capture.js';
+import { storageGet, storageSet } from '../lib/storage.js';
+import { useSummaries } from '../hooks/useSummaries.js';
+import ResultView from './ResultView.jsx';
+import Skeleton from './Skeleton.jsx';
+import ErrorBanner from './ErrorBanner.jsx';
+
+const MIN_LEN = 50;
+const MAX_LEN = 20000;
+const DRAFT_DEBOUNCE_MS = 400;
+
 /**
- * Placeholder for Phase 4 — the real capture/paste/generate flow is built
- * in Phase 5 (src/lib/capture.js, draft persistence, Generate button,
- * ResultView, Skeleton, ErrorBanner).
+ * Owns the whole "new summary" flow: capture/paste -> generate -> result.
+ * Chrome popups close the instant the user clicks away, so every field is
+ * persisted to chrome.storage.local as a debounced draft and restored on
+ * mount — losing typed notes is the single worst UX failure this app could
+ * have.
+ * @param {{ deviceId: string }} props
  */
-export default function ComposeView() {
+export default function ComposeView({ deviceId }) {
+  const [notes, setNotes] = useState('');
+  const [title, setTitle] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [sourceType, setSourceType] = useState('manual');
+  const [capturedFromHost, setCapturedFromHost] = useState(null);
+  const [captureNotice, setCaptureNotice] = useState(null);
+  const [result, setResult] = useState(null);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const draftTimer = useRef(null);
+
+  const { create, loading, error, clearError } = useSummaries(deviceId);
+
+  const applyCapture = useCallback((captured) => {
+    if (captured.text) {
+      setNotes(captured.text);
+      setSourceType('selection');
+    }
+    if (captured.title) setTitle(captured.title);
+    if (captured.url) {
+      setSourceUrl(captured.url);
+      try {
+        setCapturedFromHost(new URL(captured.url).hostname);
+      } catch {
+        // unparsable URL — just skip the "captured from" pill
+      }
+    }
+  }, []);
+
+  const runCapture = useCallback(
+    async ({ silent }) => {
+      try {
+        const captured = await captureFromPage();
+        applyCapture(captured);
+        if (!silent && !captured.text) {
+          setCaptureNotice('No text selected on this page.');
+        } else {
+          setCaptureNotice(null);
+        }
+      } catch (err) {
+        if (!silent) setCaptureNotice(err.message);
+      }
+    },
+    [applyCapture],
+  );
+
+  // Restore any draft first; only auto-capture from the page if there's
+  // nothing to restore, so a page-selection capture never clobbers notes
+  // the user already had in progress.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { draftNotes, draftTitle } = await storageGet(['draftNotes', 'draftTitle']);
+      if (cancelled) return;
+      if (draftNotes) setNotes(draftNotes);
+      if (draftTitle) setTitle(draftTitle);
+      setDraftLoaded(true);
+      if (!draftNotes) await runCapture({ silent: true });
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return undefined;
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      storageSet({ draftNotes: notes, draftTitle: title });
+    }, DRAFT_DEBOUNCE_MS);
+    return () => clearTimeout(draftTimer.current);
+  }, [notes, title, draftLoaded]);
+
+  const handleClear = useCallback(() => {
+    setNotes('');
+    setTitle('');
+    setSourceUrl('');
+    setSourceType('manual');
+    setCapturedFromHost(null);
+    setCaptureNotice(null);
+    storageSet({ draftNotes: '', draftTitle: '' });
+  }, []);
+
+  async function handleGenerate() {
+    try {
+      const doc = await create({ rawNotes: notes, title, sourceUrl, sourceType });
+      setResult(doc);
+      storageSet({ draftNotes: '', draftTitle: '' });
+    } catch {
+      // error is already surfaced via the useSummaries hook's `error` state
+    }
+  }
+
+  function handleNewSummary() {
+    setResult(null);
+    clearError();
+    handleClear();
+  }
+
+  if (loading) return <Skeleton />;
+
+  if (result) {
+    return <ResultView summary={result} deviceId={deviceId} onNewSummary={handleNewSummary} />;
+  }
+
+  const len = notes.length;
+  const tooShort = len > 0 && len < MIN_LEN;
+  const tooLong = len > MAX_LEN;
+  const canGenerate = len >= MIN_LEN && len <= MAX_LEN;
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-slate-500 dark:text-slate-400">
-      <p className="text-sm">Compose view coming in Phase 5.</p>
+    <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+      {error && <ErrorBanner error={error} onRetry={handleGenerate} />}
+
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => runCapture({ silent: false })}
+          className="rounded-lg border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/5"
+        >
+          Capture from page
+        </button>
+        {capturedFromHost && (
+          <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            Captured from {capturedFromHost}
+          </span>
+        )}
+      </div>
+      {captureNotice && <p className="text-xs text-slate-400">{captureNotice}</p>}
+
+      <input
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Meeting title (optional)"
+        className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
+      />
+
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        autoFocus
+        placeholder="Paste your meeting notes here, or capture from the current page..."
+        className="min-h-[220px] flex-1 resize-none rounded-lg border border-slate-300 p-3 font-mono text-xs leading-relaxed outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
+      />
+
+      <div className="flex items-center justify-between text-xs">
+        <span className={tooLong ? 'text-red-500' : tooShort ? 'text-amber-500' : 'text-slate-400'}>
+          {len} / {MAX_LEN}
+        </span>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+        >
+          Clear
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleGenerate}
+        disabled={!canGenerate}
+        title={!canGenerate ? `Add at least ${MIN_LEN} characters to generate a summary` : undefined}
+        aria-busy={loading}
+        className="w-full rounded-lg bg-accent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
+      >
+        Generate Summary
+      </button>
     </div>
   );
 }
