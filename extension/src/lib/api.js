@@ -55,7 +55,10 @@ async function request(path, opts = {}) {
     throw new ApiError(err.code ?? 'UNKNOWN_ERROR', err.message ?? 'Something went wrong.', res.status);
   }
 
-  return json.data;
+  // Returns the full envelope (not just `.data`) because list responses
+  // also carry `pagination` alongside `data`; callers that only want the
+  // doc destructure `.data` themselves.
+  return json;
 }
 
 export const api = {

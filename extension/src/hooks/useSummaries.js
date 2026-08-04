@@ -27,22 +27,25 @@ export function useSummaries(deviceId) {
   }, []);
 
   const create = useCallback(
-    (payload) => run(() => api.post('/api/summaries', payload, deviceId)),
+    (payload) => run(async () => (await api.post('/api/summaries', payload, deviceId)).data),
     [run, deviceId],
   );
 
+  // Returns the full { data, pagination } envelope — the only one of these
+  // callers that needs more than just the doc(s).
   const list = useCallback(
     (queryString = '') => run(() => api.get(`/api/summaries${queryString}`, deviceId)),
     [run, deviceId],
   );
 
   const getById = useCallback(
-    (id) => run(() => api.get(`/api/summaries/${id}`, deviceId)),
+    (id) => run(async () => (await api.get(`/api/summaries/${id}`, deviceId)).data),
     [run, deviceId],
   );
 
   const toggleActionItem = useCallback(
-    (id, index, done) => run(() => api.patch(`/api/summaries/${id}/action-items/${index}`, { done }, deviceId)),
+    (id, index, done) =>
+      run(async () => (await api.patch(`/api/summaries/${id}/action-items/${index}`, { done }, deviceId)).data),
     [run, deviceId],
   );
 
