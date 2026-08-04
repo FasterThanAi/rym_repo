@@ -36,9 +36,14 @@ export async function listSummaries({ deviceId, q, page, limit }) {
   let query;
   let sort;
   if (q) {
-    filter.$text = { $search: q };
-    query = Summary.find(filter, { score: { $meta: 'textScore' } });
-    sort = { score: { $meta: 'textScore' } };
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.$or = [
+      { title: { $regex: escaped, $options: 'i' } },
+      { summary: { $regex: escaped, $options: 'i' } },
+      { rawNotes: { $regex: escaped, $options: 'i' } },
+    ];
+    query = Summary.find(filter);
+    sort = { createdAt: -1 };
   } else {
     query = Summary.find(filter);
     sort = { createdAt: -1 };
