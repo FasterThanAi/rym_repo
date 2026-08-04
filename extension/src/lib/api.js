@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const TIMEOUT_MS = 60_000;
 
 /** Typed error thrown by every api.* helper on a non-2xx response or network failure. */
