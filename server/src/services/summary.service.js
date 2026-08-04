@@ -34,6 +34,7 @@ export async function createSummary({ deviceId, rawNotes, title, sourceUrl, sour
  * stream and a final { type: 'done', summary } once persisted.
  * @param {{ deviceId: string, rawNotes: string, title?: string, sourceUrl?: string, sourceType?: string }} input
  */
+/** Stream summary generator using Gemini LLM provider. */
 export async function* streamSummary({ deviceId, rawNotes, title, sourceUrl, sourceType }) {
   const provider = getProvider();
 
