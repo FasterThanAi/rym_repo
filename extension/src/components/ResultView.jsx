@@ -21,9 +21,11 @@ function toMarkdown({ title, summary, keyDecisions, actionItems }) {
  * @param {{ summary: object, deviceId: string, onNewSummary?: () => void, readOnly?: boolean }} props
  */
 export default function ResultView({ summary, deviceId, onNewSummary, readOnly = false }) {
-  const { toggleActionItem } = useSummaries(deviceId);
+  const { toggleActionItem, exportPdf } = useSummaries(deviceId);
   const [items, setItems] = useState(summary.actionItems ?? []);
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
 
   async function handleToggle(index) {
     const next = !items[index].done;
@@ -40,6 +42,37 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
     await navigator.clipboard.writeText(toMarkdown({ ...summary, actionItems: items }));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function handleExportPdf() {
+    setExportError(false);
+    setExporting(true);
+    try {
+      const blob = await exportPdf(summary.id);
+      const url = URL.createObjectURL(blob);
+      const slug = (summary.title || 'meeting-summary').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+
+      chrome.downloads.download({ url, filename: `${slug || 'meeting-summary'}.pdf` }, (downloadId) => {
+        if (chrome.runtime.lastError || downloadId === undefined) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        // Revoke only once Chrome has actually finished reading the blob,
+        // rather than guessing at a timeout.
+        function onChanged(delta) {
+          if (delta.id !== downloadId) return;
+          if (delta.state?.current === 'complete' || delta.state?.current === 'interrupted') {
+            URL.revokeObjectURL(url);
+            chrome.downloads.onChanged.removeListener(onChanged);
+          }
+        }
+        chrome.downloads.onChanged.addListener(onChanged);
+      });
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -110,19 +143,32 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
         )}
       </section>
 
-      <div className="mt-auto flex gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-        >
-          {copied ? 'Copied!' : 'Copy as Markdown'}
-        </button>
+      <div className="mt-auto flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        {exportError && (
+          <p className="text-xs text-red-500">Couldn&apos;t generate the PDF. Try again.</p>
+        )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            {copied ? 'Copied!' : 'Copy as Markdown'}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={exporting}
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            {exporting ? 'Exporting…' : 'Export PDF'}
+          </button>
+        </div>
         {!readOnly && onNewSummary && (
           <button
             type="button"
             onClick={onNewSummary}
-            className="flex-1 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover"
+            className="w-full rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover"
           >
             New summary
           </button>

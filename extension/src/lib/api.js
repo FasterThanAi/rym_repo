@@ -61,9 +61,49 @@ async function request(path, opts = {}) {
   return json;
 }
 
+/**
+ * Fetches a binary response (PDF export) as a Blob. Separate from
+ * request() since that always expects a JSON envelope.
+ * @param {string} path @param {string} deviceId
+ * @returns {Promise<Blob>}
+ */
+async function downloadBlob(path, deviceId) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      signal: controller.signal,
+      headers: deviceId ? { 'x-device-id': deviceId } : {},
+    });
+  } catch (err) {
+    clearTimeout(timeout);
+    if (err.name === 'AbortError') throw new ApiError('TIMEOUT', 'The request took too long. Try again.', 0);
+    throw new ApiError('NETWORK_ERROR', "Can't reach the server. Is the backend running?", 0);
+  }
+  clearTimeout(timeout);
+
+  if (!res.ok) {
+    let message = 'Could not download the PDF.';
+    let code = 'UNKNOWN_ERROR';
+    try {
+      const json = await res.json();
+      code = json?.error?.code ?? code;
+      message = json?.error?.message ?? message;
+    } catch {
+      // response wasn't JSON (e.g. a stream error mid-write) — use the default copy
+    }
+    throw new ApiError(code, message, res.status);
+  }
+
+  return res.blob();
+}
+
 export const api = {
   get: (path, deviceId) => request(path, { deviceId }),
   post: (path, body, deviceId) => request(path, { method: 'POST', body, deviceId }),
   patch: (path, body, deviceId) => request(path, { method: 'PATCH', body, deviceId }),
   del: (path, deviceId) => request(path, { method: 'DELETE', deviceId }),
+  downloadBlob,
 };

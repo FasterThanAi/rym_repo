@@ -54,12 +54,19 @@ export function useSummaries(deviceId) {
     [run, deviceId],
   );
 
+  /** @returns {Promise<Blob>} */
+  const exportPdf = useCallback(
+    (id) => run(() => api.downloadBlob(`/api/summaries/${id}/export`, deviceId)),
+    [run, deviceId],
+  );
+
   return {
     create,
     list,
     getById,
     toggleActionItem,
     remove,
+    exportPdf,
     loading,
     error,
     clearError: () => setError(null),

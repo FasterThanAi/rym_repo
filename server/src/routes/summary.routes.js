@@ -35,6 +35,12 @@ summaryRouter.get(
   asyncHandler(controller.getById),
 );
 
+summaryRouter.get(
+  '/:id/export',
+  validate(idParamSchema, 'params'),
+  asyncHandler(controller.exportPdf),
+);
+
 summaryRouter.patch(
   '/:id/action-items/:index',
   validate(actionItemParamSchema, 'params'),
