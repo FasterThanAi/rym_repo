@@ -1,72 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
-import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { buildPrompt, buildStreamingPreviewPrompt } from './prompt.js';
+import { SUMMARY_SCHEMA, summaryOutputSchema } from './schema.js';
+import { mapUpstreamError } from './mapUpstreamError.js';
 
 const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-
-/** JSON schema handed to Gemini so it returns exactly this shape. */
-const SUMMARY_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    summary: { type: 'STRING' },
-    keyDecisions: { type: 'ARRAY', items: { type: 'STRING' } },
-    actionItems: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          task: { type: 'STRING' },
-          owner: { type: 'STRING' },
-          dueDate: { type: 'STRING' },
-          priority: { type: 'STRING', enum: ['high', 'medium', 'low'] },
-        },
-        required: ['task', 'owner', 'dueDate', 'priority'],
-        propertyOrdering: ['task', 'owner', 'dueDate', 'priority'],
-      },
-    },
-  },
-  required: ['summary', 'keyDecisions', 'actionItems'],
-  propertyOrdering: ['summary', 'keyDecisions', 'actionItems'],
-};
-
-/** Re-validates the model's JSON output; the model can still get this wrong. */
-const summaryOutputSchema = z.object({
-  summary: z.string().min(1),
-  keyDecisions: z.array(z.string()),
-  actionItems: z.array(
-    z.object({
-      task: z.string().min(1),
-      owner: z.string(),
-      dueDate: z.string(),
-      priority: z.enum(['high', 'medium', 'low']),
-    }),
-  ),
-});
-
-/**
- * Maps SDK/HTTP failures to typed AppErrors so callers never see raw
- * Gemini/network errors leak to the client.
- * @param {unknown} err
- * @returns {AppError}
- */
-function mapUpstreamError(err) {
-  const status = err?.status ?? err?.code ?? err?.response?.status;
-
-  if (err?.name === 'AbortError') {
-    return AppError.serviceUnavailable('LLM_TIMEOUT', 'The AI took too long to respond.');
-  }
-  if (status === 401 || status === 403) {
-    return AppError.internal('LLM_AUTH_FAILED', 'The AI service rejected our credentials.');
-  }
-  if (status === 429) {
-    return AppError.serviceUnavailable('LLM_RATE_LIMITED', 'The AI is busy. Try again in a moment.', {
-      retryAfter: err?.response?.headers?.['retry-after'] ?? null,
-    });
-  }
-  return AppError.serviceUnavailable('LLM_UNAVAILABLE', "Couldn't reach the AI service.");
-}
 
 /**
  * Calls Gemini once with the given temperature and returns the raw response object.
@@ -144,7 +83,7 @@ export async function summarize({ rawNotes, title }) {
   }
 }
 
-/** @param {string|undefined} text @returns {z.infer<typeof summaryOutputSchema>|null} */
+/** @param {string|undefined} text @returns {import('zod').infer<typeof summaryOutputSchema>|null} */
 function tryParseAndValidate(text) {
   if (!text) return null;
   try {
