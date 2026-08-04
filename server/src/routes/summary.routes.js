@@ -23,6 +23,13 @@ summaryRouter.post(
   asyncHandler(controller.create),
 );
 
+summaryRouter.post(
+  '/stream',
+  createSummaryRateLimit,
+  validate(createSummarySchema, 'body'),
+  asyncHandler(controller.streamSummary),
+);
+
 summaryRouter.get(
   '/',
   validate(listSummariesQuerySchema, 'query'),

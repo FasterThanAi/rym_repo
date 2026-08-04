@@ -54,6 +54,52 @@ export async function remove(req, res) {
   res.status(204).send();
 }
 
+export async function streamSummary(req, res) {
+  const { rawNotes, title, sourceUrl, sourceType } = req.body;
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // disable nginx-style proxy buffering
+  res.flushHeaders();
+
+  let clientClosed = false;
+  req.on('close', () => {
+    clientClosed = true;
+  });
+
+  function send(event) {
+    res.write(`data: ${JSON.stringify(event)}\n\n`);
+  }
+
+  try {
+    const events = summaryService.streamSummary({
+      deviceId: req.deviceId,
+      rawNotes,
+      title,
+      sourceUrl,
+      sourceType,
+    });
+    for await (const event of events) {
+      // The popup closing doesn't cancel the in-flight Gemini call (the SDK
+      // doesn't expose that here), but it stops us wasting writes on a dead
+      // connection once it does resolve.
+      if (clientClosed) break;
+      send(event);
+    }
+  } catch (err) {
+    if (!clientClosed) {
+      send({
+        type: 'error',
+        code: err.code ?? 'LLM_UNAVAILABLE',
+        message: err.message ?? 'Something went wrong while streaming.',
+      });
+    }
+  } finally {
+    res.end();
+  }
+}
+
 export async function exportPdf(req, res) {
   const doc = await summaryService.getSummaryById({ deviceId: req.deviceId, id: req.params.id });
 

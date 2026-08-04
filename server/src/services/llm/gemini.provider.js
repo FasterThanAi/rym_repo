@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
-import { buildPrompt } from './prompt.js';
+import { buildPrompt, buildStreamingPreviewPrompt } from './prompt.js';
 
 const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
 
@@ -156,9 +156,12 @@ function tryParseAndValidate(text) {
 }
 
 /**
- * Streams raw text chunks from Gemini WITHOUT a response schema (structured
- * output and streaming are mutually exclusive in the current API). The
- * caller is responsible for parsing the accumulated text once complete.
+ * Streams a plain-prose summary preview from Gemini WITHOUT a response
+ * schema (structured output and streaming are mutually exclusive in the
+ * current API — see buildStreamingPreviewPrompt for why this uses a
+ * different, simpler prompt than summarize()). This is a live-typing
+ * preview only; the caller should follow up with summarize() once the
+ * stream ends to get the reliable structured result to persist.
  * @param {{ rawNotes: string, title?: string }} params
  * @returns {AsyncGenerator<string>}
  */
@@ -167,7 +170,7 @@ export async function* summarizeStream({ rawNotes, title }) {
   try {
     stream = await ai.models.generateContentStream({
       model: env.GEMINI_MODEL,
-      contents: buildPrompt({ rawNotes, title }),
+      contents: buildStreamingPreviewPrompt({ rawNotes, title }),
       config: { temperature: 0.2 },
     });
   } catch (err) {

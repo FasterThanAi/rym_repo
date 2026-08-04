@@ -2,14 +2,9 @@ import { Summary } from '../models/Summary.js';
 import { AppError } from '../utils/AppError.js';
 import { getProvider } from './llm/index.js';
 
-/**
- * Generates a summary via the configured LLM provider and persists it.
- * @param {{ deviceId: string, rawNotes: string, title?: string, sourceUrl?: string, sourceType?: string }} input
- */
-export async function createSummary({ deviceId, rawNotes, title, sourceUrl, sourceType }) {
-  const result = await getProvider().summarize({ rawNotes, title });
-
-  const doc = await Summary.create({
+/** Shared by createSummary and streamSummary so the persisted shape stays identical. */
+async function persist({ deviceId, rawNotes, title, sourceUrl, sourceType, result }) {
+  return Summary.create({
     deviceId,
     title: title || 'Untitled meeting',
     sourceUrl: sourceUrl || '',
@@ -20,8 +15,35 @@ export async function createSummary({ deviceId, rawNotes, title, sourceUrl, sour
     actionItems: result.actionItems,
     meta: result.meta,
   });
+}
 
-  return doc;
+/**
+ * Generates a summary via the configured LLM provider and persists it.
+ * @param {{ deviceId: string, rawNotes: string, title?: string, sourceUrl?: string, sourceType?: string }} input
+ */
+export async function createSummary({ deviceId, rawNotes, title, sourceUrl, sourceType }) {
+  const result = await getProvider().summarize({ rawNotes, title });
+  return persist({ deviceId, rawNotes, title, sourceUrl, sourceType, result });
+}
+
+/**
+ * Streams a prose preview of the summary (see prompt.js /
+ * buildStreamingPreviewPrompt for why this is prose-only, not JSON), then
+ * makes one schema-enforced summarize() call for the reliable structured
+ * result and persists that. Yields { type: 'chunk', text } during the
+ * stream and a final { type: 'done', summary } once persisted.
+ * @param {{ deviceId: string, rawNotes: string, title?: string, sourceUrl?: string, sourceType?: string }} input
+ */
+export async function* streamSummary({ deviceId, rawNotes, title, sourceUrl, sourceType }) {
+  const provider = getProvider();
+
+  for await (const chunk of provider.summarizeStream({ rawNotes, title })) {
+    yield { type: 'chunk', text: chunk };
+  }
+
+  const result = await provider.summarize({ rawNotes, title });
+  const doc = await persist({ deviceId, rawNotes, title, sourceUrl, sourceType, result });
+  yield { type: 'done', summary: doc };
 }
 
 /**
