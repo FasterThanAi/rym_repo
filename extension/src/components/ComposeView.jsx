@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { captureFromPage } from '../lib/capture.js';
 import { storageGet, storageSet } from '../lib/storage.js';
 import { streamSummaryRequest } from '../lib/streamSummary.js';
+import { validateUploadedFile, readFileAsText } from '../lib/fileUpload.js';
 import { useSummaries } from '../hooks/useSummaries.js';
+import { useCapture } from '../hooks/useCapture.js';
 import ResultView from './ResultView.jsx';
 import Skeleton from './Skeleton.jsx';
 import ErrorBanner from './ErrorBanner.jsx';
+import StreamingPreview from './StreamingPreview.jsx';
+import ComposeToolbar from './ComposeToolbar.jsx';
 
 const MIN_LEN = 50;
 const MAX_LEN = 20000;
 const DRAFT_DEBOUNCE_MS = 400;
-const MAX_FILE_BYTES = 1024 * 1024; // 1MB
-const ALLOWED_EXTENSIONS = ['.txt', '.md'];
 
 /**
  * Owns the whole "new summary" flow: capture/paste -> generate -> result.
@@ -26,8 +27,6 @@ export default function ComposeView({ deviceId }) {
   const [title, setTitle] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceType, setSourceType] = useState('manual');
-  const [capturedFromHost, setCapturedFromHost] = useState(null);
-  const [captureNotice, setCaptureNotice] = useState(null);
   const [result, setResult] = useState(null);
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [fileNotice, setFileNotice] = useState(null);
@@ -44,57 +43,33 @@ export default function ComposeView({ deviceId }) {
       setSourceType('selection');
     }
     if (captured.title) setTitle(captured.title);
-    if (captured.url) {
-      setSourceUrl(captured.url);
-      try {
-        setCapturedFromHost(new URL(captured.url).hostname);
-      } catch {
-        // unparsable URL — just skip the "captured from" pill
-      }
-    }
+    if (captured.url) setSourceUrl(captured.url);
   }, []);
 
-  const runCapture = useCallback(
-    async ({ silent }) => {
+  const { capturedFromHost, captureNotice, runCapture, resetCapture } = useCapture(applyCapture);
+
+  const handleFile = useCallback(
+    async (file) => {
+      if (!file) return;
+      const validationError = validateUploadedFile(file);
+      if (validationError) {
+        setFileNotice(validationError);
+        return;
+      }
       try {
-        const captured = await captureFromPage();
-        applyCapture(captured);
-        if (!silent && !captured.text) {
-          setCaptureNotice('No text selected on this page.');
-        } else {
-          setCaptureNotice(null);
-        }
+        const text = await readFileAsText(file);
+        setNotes(text);
+        setTitle(file.name.replace(/\.(txt|md)$/i, ''));
+        setSourceType('file');
+        setSourceUrl('');
+        resetCapture();
+        setFileNotice(null);
       } catch (err) {
-        if (!silent) setCaptureNotice(err.message);
+        setFileNotice(err.message);
       }
     },
-    [applyCapture],
+    [resetCapture],
   );
-
-  const handleFile = useCallback((file) => {
-    if (!file) return;
-    const ext = `.${file.name.split('.').pop()?.toLowerCase()}`;
-    if (!ALLOWED_EXTENSIONS.includes(ext)) {
-      setFileNotice('Only .txt and .md files are supported.');
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      setFileNotice('That file is too large — keep uploads under 1MB.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setNotes(String(reader.result ?? ''));
-      setTitle(file.name.replace(/\.(txt|md)$/i, ''));
-      setSourceType('file');
-      setSourceUrl('');
-      setCapturedFromHost(null);
-      setFileNotice(null);
-    };
-    reader.onerror = () => setFileNotice('Could not read that file. Try again.');
-    reader.readAsText(file);
-  }, []);
 
   function handleFileInputChange(event) {
     handleFile(event.target.files?.[0]);
@@ -140,17 +115,15 @@ export default function ComposeView({ deviceId }) {
     setTitle('');
     setSourceUrl('');
     setSourceType('manual');
-    setCapturedFromHost(null);
-    setCaptureNotice(null);
+    resetCapture();
     setFileNotice(null);
     storageSet({ draftNotes: '', draftTitle: '' });
-  }, []);
+  }, [resetCapture]);
 
   // Streams a live prose preview while the model writes, then swaps to the
   // full structured ResultView once the server persists the real result.
-  // If the stream itself errors (network hiccup, upstream failure before
-  // any structured retry), falls back to the plain non-streaming endpoint
-  // rather than surfacing a dead end.
+  // If the stream itself errors, falls back to the plain non-streaming
+  // endpoint rather than surfacing a dead end.
   async function handleGenerate() {
     clearError();
     setStreamingText('');
@@ -186,17 +159,7 @@ export default function ComposeView({ deviceId }) {
     handleClear();
   }
 
-  if (streamingText !== null) {
-    return (
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Summary</h2>
-        <p className="text-sm leading-relaxed">
-          {streamingText}
-          <span className="ml-0.5 inline-block h-3 w-1 animate-pulse bg-accent align-middle" aria-hidden="true" />
-        </p>
-      </div>
-    );
-  }
+  if (streamingText !== null) return <StreamingPreview text={streamingText} />;
 
   if (loading) return <Skeleton />;
 
@@ -213,38 +176,14 @@ export default function ComposeView({ deviceId }) {
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
       {error && <ErrorBanner error={error} onRetry={handleGenerate} />}
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => runCapture({ silent: false })}
-            className="rounded-lg border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/5"
-          >
-            Capture from page
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            Upload file
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".txt,.md,text/plain,text/markdown"
-            onChange={handleFileInputChange}
-            className="hidden"
-          />
-        </div>
-        {capturedFromHost && (
-          <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            Captured from {capturedFromHost}
-          </span>
-        )}
-      </div>
-      {captureNotice && <p className="text-xs text-slate-400">{captureNotice}</p>}
-      {fileNotice && <p className="text-xs text-amber-500">{fileNotice}</p>}
+      <ComposeToolbar
+        fileInputRef={fileInputRef}
+        capturedFromHost={capturedFromHost}
+        captureNotice={captureNotice}
+        fileNotice={fileNotice}
+        onCaptureClick={() => runCapture({ silent: false })}
+        onFileInputChange={handleFileInputChange}
+      />
 
       <input
         type="text"
@@ -266,9 +205,7 @@ export default function ComposeView({ deviceId }) {
         autoFocus
         placeholder="Paste your meeting notes here, capture from the page, or drop a .txt/.md file..."
         className={`min-h-[220px] flex-1 resize-none rounded-lg border p-3 font-mono text-xs leading-relaxed outline-none focus:border-accent dark:bg-slate-900 ${
-          dragActive
-            ? 'border-accent bg-accent/5 border-dashed'
-            : 'border-slate-300 dark:border-slate-700'
+          dragActive ? 'border-accent bg-accent/5 border-dashed' : 'border-slate-300 dark:border-slate-700'
         }`}
       />
 
@@ -276,11 +213,7 @@ export default function ComposeView({ deviceId }) {
         <span className={tooLong ? 'text-red-500' : tooShort ? 'text-amber-500' : 'text-slate-400'}>
           {len} / {MAX_LEN}
         </span>
-        <button
-          type="button"
-          onClick={handleClear}
-          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-        >
+        <button type="button" onClick={handleClear} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
           Clear
         </button>
       </div>

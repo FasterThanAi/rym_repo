@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useSummaries } from '../hooks/useSummaries.js';
-
-const PRIORITY_DOT = { high: 'bg-red-500', medium: 'bg-amber-500', low: 'bg-slate-400' };
+import ActionItem from './ActionItem.jsx';
 
 function toMarkdown({ title, summary, keyDecisions, actionItems }) {
   const lines = [`# ${title || 'Meeting Summary'}`, '', '## Summary', summary, '', '## Key Decisions'];
@@ -15,6 +14,27 @@ function toMarkdown({ title, summary, keyDecisions, actionItems }) {
       : ['_None recorded._']),
   );
   return lines.join('\n');
+}
+
+function slugify(title) {
+  return (
+    (title || 'meeting-summary')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'meeting-summary'
+  );
+}
+
+/** Waits for a chrome.downloads item to finish, then revokes its object URL. */
+function revokeAfterDownload(url, downloadId) {
+  function onChanged(delta) {
+    if (delta.id !== downloadId) return;
+    if (delta.state?.current === 'complete' || delta.state?.current === 'interrupted') {
+      URL.revokeObjectURL(url);
+      chrome.downloads.onChanged.removeListener(onChanged);
+    }
+  }
+  chrome.downloads.onChanged.addListener(onChanged);
 }
 
 /**
@@ -50,23 +70,12 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
     try {
       const blob = await exportPdf(summary.id);
       const url = URL.createObjectURL(blob);
-      const slug = (summary.title || 'meeting-summary').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-
-      chrome.downloads.download({ url, filename: `${slug || 'meeting-summary'}.pdf` }, (downloadId) => {
+      chrome.downloads.download({ url, filename: `${slugify(summary.title)}.pdf` }, (downloadId) => {
         if (chrome.runtime.lastError || downloadId === undefined) {
           URL.revokeObjectURL(url);
           return;
         }
-        // Revoke only once Chrome has actually finished reading the blob,
-        // rather than guessing at a timeout.
-        function onChanged(delta) {
-          if (delta.id !== downloadId) return;
-          if (delta.state?.current === 'complete' || delta.state?.current === 'interrupted') {
-            URL.revokeObjectURL(url);
-            chrome.downloads.onChanged.removeListener(onChanged);
-          }
-        }
-        chrome.downloads.onChanged.addListener(onChanged);
+        revokeAfterDownload(url, downloadId);
       });
     } catch {
       setExportError(true);
@@ -105,37 +114,7 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
         {items.length ? (
           <ul className="space-y-2">
             {items.map((item, i) => (
-              <li
-                key={i}
-                className="flex items-start gap-2 rounded-lg border border-slate-200 p-2 dark:border-slate-800"
-              >
-                <input
-                  type="checkbox"
-                  checked={item.done}
-                  disabled={readOnly}
-                  onChange={() => handleToggle(i)}
-                  aria-label={`Mark "${item.task}" done`}
-                  className="mt-0.5"
-                />
-                <div className="flex-1">
-                  <p className={`text-sm ${item.done ? 'text-slate-400 line-through' : ''}`}>{item.task}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">
-                      {item.owner}
-                    </span>
-                    {item.dueDate && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">
-                        {item.dueDate}
-                      </span>
-                    )}
-                    <span
-                      className={`h-2 w-2 rounded-full ${PRIORITY_DOT[item.priority] ?? PRIORITY_DOT.medium}`}
-                      role="img"
-                      aria-label={`${item.priority} priority`}
-                    />
-                  </div>
-                </div>
-              </li>
+              <ActionItem key={i} item={item} readOnly={readOnly} onToggle={() => handleToggle(i)} />
             ))}
           </ul>
         ) : (
@@ -144,9 +123,7 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
       </section>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-        {exportError && (
-          <p className="text-xs text-red-500">Couldn&apos;t generate the PDF. Try again.</p>
-        )}
+        {exportError && <p className="text-xs text-red-500">Couldn&apos;t generate the PDF. Try again.</p>}
         <div className="flex gap-2">
           <button
             type="button"
