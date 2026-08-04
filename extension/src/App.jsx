@@ -70,24 +70,24 @@ export default function App() {
         })}
       </div>
 
-      <div
-        id="panel-new"
-        role="tabpanel"
-        aria-labelledby="tab-new"
-        hidden={activeTab !== 'new'}
-        className="flex flex-1 flex-col overflow-y-auto"
-      >
-        <ComposeView />
-      </div>
-      <div
-        id="panel-history"
-        role="tabpanel"
-        aria-labelledby="tab-history"
-        hidden={activeTab !== 'history'}
-        className="flex flex-1 flex-col overflow-y-auto"
-      >
-        <HistoryView />
-      </div>
+      {/*
+        Conditionally rendered rather than toggled with the `hidden`
+        attribute: `hidden` maps to a user-agent-stylesheet `display: none`,
+        which loses to an author stylesheet's `.flex { display: flex }` at
+        equal specificity — so a `hidden` panel that also has `flex` on it
+        stays visible. Not rendering the inactive panel at all sidesteps
+        that entirely.
+      */}
+      {activeTab === 'new' && (
+        <div id="panel-new" role="tabpanel" aria-labelledby="tab-new" className="flex flex-1 flex-col overflow-y-auto">
+          <ComposeView />
+        </div>
+      )}
+      {activeTab === 'history' && (
+        <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" className="flex flex-1 flex-col overflow-y-auto">
+          <HistoryView />
+        </div>
+      )}
     </div>
   );
 }
