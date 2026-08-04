@@ -35,6 +35,10 @@ export class AppError extends Error {
     return new AppError(429, code, message, details);
   }
 
+  static payloadTooLarge(code, message, details) {
+    return new AppError(413, code, message, details);
+  }
+
   static internal(code = 'INTERNAL_ERROR', message = 'Something went wrong', details) {
     return new AppError(500, code, message, details);
   }

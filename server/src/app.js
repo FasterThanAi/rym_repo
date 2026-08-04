@@ -8,7 +8,7 @@ import { requestId } from './middleware/requestId.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.routes.js';
-import { debugRouter } from './routes/debug.routes.js';
+import { summaryRouter } from './routes/summary.routes.js';
 
 /**
  * Builds and returns the Express app. Exported separately from index.js
@@ -36,7 +36,7 @@ export function createApp() {
   );
 
   app.use('/health', healthRouter);
-  app.use('/api/debug', debugRouter);
+  app.use('/api/summaries', summaryRouter);
 
   app.use(notFound);
   app.use(errorHandler);

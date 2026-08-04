@@ -10,7 +10,7 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "lint": "eslint . --ext .js",
-    "test": "node --test tests/"
+    "test": "node --experimental-test-module-mocks --test tests/"
   },
   "dependencies": {
     "@google/genai": "^0.3.0",
