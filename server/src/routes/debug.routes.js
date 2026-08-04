@@ -8,6 +8,7 @@ import { getProvider } from '../services/llm/index.js';
  */
 export const debugRouter = Router();
 
+
 debugRouter.get('/boom', () => {
   throw new Error('Deliberate test error from /api/debug/boom');
 });
