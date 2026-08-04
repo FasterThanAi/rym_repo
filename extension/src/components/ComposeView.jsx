@@ -146,13 +146,37 @@ export default function ComposeView({ deviceId }) {
     storageSet({ draftNotes: '', draftTitle: '' });
   }, []);
 
+  // Streams a live prose preview while the model writes, then swaps to the
+  // full structured ResultView once the server persists the real result.
+  // If the stream itself errors (network hiccup, upstream failure before
+  // any structured retry), falls back to the plain non-streaming endpoint
+  // rather than surfacing a dead end.
   async function handleGenerate() {
+    clearError();
+    setStreamingText('');
     try {
-      const doc = await create({ rawNotes: notes, title, sourceUrl, sourceType });
-      setResult(doc);
-      storageSet({ draftNotes: '', draftTitle: '' });
+      await streamSummaryRequest({
+        payload: { rawNotes: notes, title, sourceUrl, sourceType },
+        deviceId,
+        onChunk: (text) => setStreamingText((prev) => (prev ?? '') + text),
+        onDone: (doc) => {
+          setStreamingText(null);
+          setResult(doc);
+          storageSet({ draftNotes: '', draftTitle: '' });
+        },
+        onError: async () => {
+          setStreamingText(null);
+          try {
+            const doc = await create({ rawNotes: notes, title, sourceUrl, sourceType });
+            setResult(doc);
+            storageSet({ draftNotes: '', draftTitle: '' });
+          } catch {
+            // surfaced via the useSummaries hook's `error` state
+          }
+        },
+      });
     } catch {
-      // error is already surfaced via the useSummaries hook's `error` state
+      setStreamingText(null);
     }
   }
 
@@ -160,6 +184,18 @@ export default function ComposeView({ deviceId }) {
     setResult(null);
     clearError();
     handleClear();
+  }
+
+  if (streamingText !== null) {
+    return (
+      <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Summary</h2>
+        <p className="text-sm leading-relaxed">
+          {streamingText}
+          <span className="ml-0.5 inline-block h-3 w-1 animate-pulse bg-accent align-middle" aria-hidden="true" />
+        </p>
+      </div>
+    );
   }
 
   if (loading) return <Skeleton />;
