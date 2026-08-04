@@ -9,6 +9,8 @@ import ErrorBanner from './ErrorBanner.jsx';
 const MIN_LEN = 50;
 const MAX_LEN = 20000;
 const DRAFT_DEBOUNCE_MS = 400;
+const MAX_FILE_BYTES = 1024 * 1024; // 1MB
+const ALLOWED_EXTENSIONS = ['.txt', '.md'];
 
 /**
  * Owns the whole "new summary" flow: capture/paste -> generate -> result.
@@ -27,7 +29,10 @@ export default function ComposeView({ deviceId }) {
   const [captureNotice, setCaptureNotice] = useState(null);
   const [result, setResult] = useState(null);
   const [draftLoaded, setDraftLoaded] = useState(false);
+  const [fileNotice, setFileNotice] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
   const draftTimer = useRef(null);
+  const fileInputRef = useRef(null);
 
   const { create, loading, error, clearError } = useSummaries(deviceId);
 
@@ -64,6 +69,42 @@ export default function ComposeView({ deviceId }) {
     [applyCapture],
   );
 
+  const handleFile = useCallback((file) => {
+    if (!file) return;
+    const ext = `.${file.name.split('.').pop()?.toLowerCase()}`;
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      setFileNotice('Only .txt and .md files are supported.');
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileNotice('That file is too large — keep uploads under 1MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setNotes(String(reader.result ?? ''));
+      setTitle(file.name.replace(/\.(txt|md)$/i, ''));
+      setSourceType('file');
+      setSourceUrl('');
+      setCapturedFromHost(null);
+      setFileNotice(null);
+    };
+    reader.onerror = () => setFileNotice('Could not read that file. Try again.');
+    reader.readAsText(file);
+  }, []);
+
+  function handleFileInputChange(event) {
+    handleFile(event.target.files?.[0]);
+    event.target.value = ''; // allow re-selecting the same file later
+  }
+
+  function handleDrop(event) {
+    event.preventDefault();
+    setDragActive(false);
+    handleFile(event.dataTransfer.files?.[0]);
+  }
+
   // Restore any draft first; only auto-capture from the page if there's
   // nothing to restore, so a page-selection capture never clobbers notes
   // the user already had in progress.
@@ -99,6 +140,7 @@ export default function ComposeView({ deviceId }) {
     setSourceType('manual');
     setCapturedFromHost(null);
     setCaptureNotice(null);
+    setFileNotice(null);
     storageSet({ draftNotes: '', draftTitle: '' });
   }, []);
 
@@ -134,13 +176,29 @@ export default function ComposeView({ deviceId }) {
       {error && <ErrorBanner error={error} onRetry={handleGenerate} />}
 
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => runCapture({ silent: false })}
-          className="rounded-lg border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/5"
-        >
-          Capture from page
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => runCapture({ silent: false })}
+            className="rounded-lg border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/5"
+          >
+            Capture from page
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Upload file
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".txt,.md,text/plain,text/markdown"
+            onChange={handleFileInputChange}
+            className="hidden"
+          />
+        </div>
         {capturedFromHost && (
           <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             Captured from {capturedFromHost}
@@ -148,6 +206,7 @@ export default function ComposeView({ deviceId }) {
         )}
       </div>
       {captureNotice && <p className="text-xs text-slate-400">{captureNotice}</p>}
+      {fileNotice && <p className="text-xs text-amber-500">{fileNotice}</p>}
 
       <input
         type="text"
@@ -160,9 +219,19 @@ export default function ComposeView({ deviceId }) {
       <textarea
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragActive(true);
+        }}
+        onDragLeave={() => setDragActive(false)}
+        onDrop={handleDrop}
         autoFocus
-        placeholder="Paste your meeting notes here, or capture from the current page..."
-        className="min-h-[220px] flex-1 resize-none rounded-lg border border-slate-300 p-3 font-mono text-xs leading-relaxed outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
+        placeholder="Paste your meeting notes here, capture from the page, or drop a .txt/.md file..."
+        className={`min-h-[220px] flex-1 resize-none rounded-lg border p-3 font-mono text-xs leading-relaxed outline-none focus:border-accent dark:bg-slate-900 ${
+          dragActive
+            ? 'border-accent bg-accent/5 border-dashed'
+            : 'border-slate-300 dark:border-slate-700'
+        }`}
       />
 
       <div className="flex items-center justify-between text-xs">
