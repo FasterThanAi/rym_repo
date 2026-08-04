@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureFromPage } from '../lib/capture.js';
 import { storageGet, storageSet } from '../lib/storage.js';
+import { streamSummaryRequest } from '../lib/streamSummary.js';
 import { useSummaries } from '../hooks/useSummaries.js';
 import ResultView from './ResultView.jsx';
 import Skeleton from './Skeleton.jsx';
@@ -31,6 +32,7 @@ export default function ComposeView({ deviceId }) {
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [fileNotice, setFileNotice] = useState(null);
   const [dragActive, setDragActive] = useState(false);
+  const [streamingText, setStreamingText] = useState(null);
   const draftTimer = useRef(null);
   const fileInputRef = useRef(null);
 
