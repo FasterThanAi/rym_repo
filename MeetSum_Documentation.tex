@@ -1,0 +1,432 @@
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{caption}
+
+% ---------- Colors ----------
+\definecolor{accent}{HTML}{4F46E5}
+\definecolor{codebg}{HTML}{F5F5F7}
+\definecolor{codeframe}{HTML}{D0D0D6}
+\definecolor{headergray}{HTML}{2E2E38}
+
+% ---------- Hyperref ----------
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  citecolor=accent,
+  pdftitle={MeetSum -- Technical Documentation},
+  pdfauthor={MeetSum Project},
+  pdfsubject={Browser Extension Assessment Submission},
+}
+
+% ---------- Section styling ----------
+\titleformat{\section}{\Large\bfseries\color{headergray}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{headergray}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.8em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.6em}
+
+% ---------- Header / Footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small MeetSum -- Technical Documentation}
+\fancyhead[R]{\small\thepage}
+\fancyfoot[C]{\small\textit{Browser extension meeting-notes summarizer -- Node/Express, MongoDB, Gemini \& Groq}}
+
+% ---------- Code listings ----------
+\lstdefinestyle{codestyle}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  frame=single,
+  rulecolor=\color{codeframe},
+  framerule=0.5pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  showstringspaces=false,
+  columns=flexible,
+  keywordstyle=\color{accent}\bfseries,
+  commentstyle=\itshape\color{gray},
+  stringstyle=\color{teal},
+}
+\lstset{style=codestyle}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+% ---------- Title page data ----------
+\title{
+  \vspace{-2em}
+  {\Huge\bfseries\color{accent} MeetSum}\\[0.4em]
+  {\Large Technical Documentation}
+}
+\author{Prepared by: \textit{Priyanshu Kumar} \\ GitHub: \url{https://github.com/FasterThanAi/rym_repo}}
+\date{5 August 2026}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\color{accent} MeetSum}\\[0.5em]
+{\LARGE Browser Extension for AI-Powered Meeting Note Summarization}\\[2em]
+{\large Technical Documentation \& Project Report}\\[3em]
+
+\rule{0.6\textwidth}{0.6pt}\\[2em]
+
+\begin{tabular}{r l}
+\textbf{Prepared by:} & Priyanshu Kumar \\[4pt]
+\textbf{GitHub Repository:} & \url{https://github.com/FasterThanAi/rym_repo} \\[4pt]
+\textbf{Live Backend:} & \url{https://meetsum-api.onrender.com/health} \\[4pt]
+\textbf{Demo Video:} & \url{https://youtu.be/16cRGlB6zBA} \\[4pt]
+\textbf{Date:} & 5 August 2026 \\
+\end{tabular}
+
+\vfill
+
+{\small A browser extension that summarizes meeting notes from any webpage in one click --\\
+Node.js/Express backend, MongoDB storage, and dual LLM integration (Google Gemini \& Groq).}
+
+\vspace{2cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Overview}
+% =====================================================================
+
+MeetSum is a browser extension that summarizes meeting notes from any webpage in one click. Users can capture text from the page they are on, paste notes manually, or upload a \code{.txt}/\code{.md} file. The captured content is sent to a Large Language Model, which returns a structured summary consisting of a prose summary, a list of key decisions, and a list of action items (each with an owner, due date, and priority). Every summary is persisted, searchable, and exportable as a PDF.
+
+\subsection*{Key Features}
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Capture from any page} -- grabs the current text selection, or accepts a pasted/dropped \code{.txt}/\code{.md} file instead.
+  \item \textbf{Structured AI output} -- summary, key decisions, and action items (with owner, due date, and priority), not just a wall of unstructured text.
+  \item \textbf{Live streaming preview} -- the summary visibly writes itself in real time before the final structured result is persisted.
+  \item \textbf{Persistent history} -- every summary is saved, full-text searchable, and exportable as a PDF.
+  \item \textbf{Dual LLM provider support} -- Gemini and Groq sit behind a single provider interface, switchable with one environment variable.
+\end{itemize}
+
+% =====================================================================
+\section{Architecture}
+% =====================================================================
+
+The system is composed of three layers: a Manifest V3 Chrome extension (the client), an Express REST API (the backend), and a MongoDB collection (persistence). The extension never talks to the LLM or the database directly -- every request is mediated by the backend, which validates input, calls the configured LLM provider, and persists the result.
+
+\begin{lstlisting}[frame=single, backgroundcolor=\color{codebg}]
++-----------------------------------------+
+|  Chrome Extension (MV3)                 |
+|                                          |
+|  popup/  React + Tailwind                |
+|    |- Compose  (capture / paste / file)  |
+|    |- Result   (summary/decisions/todo)  |
+|    `- History  (list + search)           |
+|                                          |
+|  background.js  service worker           |
+|  chrome.scripting -> reads selection     |
+|  chrome.storage.local -> deviceId, draft |
++-----------------+------------------------+
+                  | HTTPS  (JSON + SSE)
+                  | x-device-id header
++-----------------v------------------------+
+|  Express API                             |
+|  routes -> validate(zod) -> controller    |
+|         -> service -> model               |
+|                                          |
+|  services/llm/  provider interface        |
+|    |- gemini.provider.js                  |
+|    `- groq.provider.js                    |
+|  middleware: helmet, cors, rateLimit,     |
+|              requestId, errorHandler      |
++-----------------+------------------------+
+                  | Mongoose
++-----------------v------------------------+
+|  MongoDB -- summaries collection          |
++-------------------------------------------+
+\end{lstlisting}
+
+A click of \emph{Generate Summary} sends \code{\{ rawNotes, title, sourceUrl, sourceType \}} to \code{POST /api/summaries}. The route validates the body with Zod, the controller hands off to \code{summary.service.js}, which calls the configured LLM provider (\code{services/llm/index.js}, resolving to either \code{gemini.provider.js} or \code{groq.provider.js}) to obtain a schema-validated \code{\{ summary, keyDecisions, actionItems \}} object, persists it as a \code{Summary} document scoped to the device's anonymous UUID, and returns it. The extension renders the result immediately, and it becomes available in History from that point on -- searchable and exportable.
+
+% =====================================================================
+\section{Technology Stack}
+% =====================================================================
+
+\begin{longtable}{@{}p{2.6cm}p{5.2cm}p{7.2cm}@{}}
+\toprule
+\textbf{Layer} & \textbf{Choice} & \textbf{Rationale} \\
+\midrule
+\endhead
+Extension & Manifest V3 + React 18 + Vite + Tailwind + CRXJS & Native HMR for a popup; Tailwind keeps a 400px popup's CSS footprint small. \\[6pt]
+Backend & Node 20+ / Express 4 / Zod & Zod validates both environment variables and request bodies with the same library. \\[6pt]
+Database & MongoDB + Mongoose & Nested/embedded action items map naturally onto a document model. \\[6pt]
+LLM & Gemini or Groq, behind one provider interface (\code{LLM\_PROVIDER}) & Free-tier LLM quotas are volatile; swapping providers is a one-line environment change, not a code change. \\[6pt]
+PDF & pdfkit & Pure JavaScript, no native dependencies, streams directly to the HTTP response. \\
+\bottomrule
+\end{longtable}
+
+% =====================================================================
+\section{Getting Started}
+% =====================================================================
+
+\textbf{Prerequisites:} Node 20+, a MongoDB connection string (Atlas free tier is sufficient), and an API key for at least one LLM provider (Gemini or Groq).
+
+\subsection{Backend}
+
+\begin{lstlisting}[language=bash]
+cd server
+npm install
+cp .env.example .env   # fill in MONGODB_URI and provider API key(s)
+npm run dev
+\end{lstlisting}
+
+Verify it is running: \code{curl localhost:8080/health} should return\\
+\code{\{"success":true,"data":\{"status":"ok","db":"connected",...\}\}}.
+
+\subsection{Extension}
+
+\begin{lstlisting}[language=bash]
+cd extension
+npm install
+cp .env.example .env   # VITE_API_BASE_URL=http://localhost:8080 by default
+npm run build
+\end{lstlisting}
+
+Then load it in Chrome:
+\begin{enumerate}[leftmargin=1.6em]
+  \item Navigate to \code{chrome://extensions}
+  \item Enable \textbf{Developer mode} (top right)
+  \item Click \textbf{Load unpacked}
+  \item Select the \code{extension/dist} folder
+\end{enumerate}
+
+The MeetSum icon appears in the toolbar. Select some text on any regular webpage, open the popup, and click \textbf{Generate Summary}.
+
+% =====================================================================
+\section{Environment Variables}
+% =====================================================================
+
+\subsection{\code{server/.env}}
+
+\begin{longtable}{@{}p{3.6cm}p{5.6cm}p{3.0cm}p{1.9cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Description} & \textbf{Example} & \textbf{Required} \\
+\midrule
+\endhead
+\code{PORT} & Port the API listens on & \code{8080} & No (default 8080) \\[4pt]
+\code{NODE\_ENV} & \code{development} / \code{test} / \code{production} & \code{development} & No \\[4pt]
+\code{MONGODB\_URI} & MongoDB connection string & \code{mongodb+srv://...} & \textbf{Yes} \\[4pt]
+\code{LLM\_PROVIDER} & \code{gemini} or \code{groq} & \code{groq} & No (default gemini) \\[4pt]
+\code{GEMINI\_API\_KEY} & Gemini API key & \code{AIza...} & Conditional \\[4pt]
+\code{GEMINI\_MODEL} & Gemini model id & \code{gemini-2.0-} \code{flash} & No \\[4pt]
+\code{GROQ\_API\_KEY} & Groq API key & \code{gsk\_...} & Conditional \\[4pt]
+\code{GROQ\_MODEL} & Groq model id & {\small\texttt{llama-3.3-} \texttt{70b-versatile}} & No \\[4pt]
+\code{ALLOWED\_} \code{EXTENSION\_IDS} & Comma-separated extension IDs allowed in production CORS & \code{abcdefgh...} & No \\[4pt]
+\code{RATE\_LIMIT\_MAX} & Max summarize requests per device per 15 minutes & \code{30} & No \\
+\bottomrule
+\end{longtable}
+
+\subsection{\code{extension/.env}}
+
+\begin{longtable}{@{}p{4.5cm}p{6.0cm}p{4.0cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Description} & \textbf{Example} \\
+\midrule
+\endhead
+\code{VITE\_API\_BASE\_URL} & Backend URL the popup talks to & \code{http://localhost:8080} \\
+\bottomrule
+\end{longtable}
+
+Both \code{.env} files are excluded from version control via \code{.gitignore}; only the \code{.env.example} templates are committed.
+
+% =====================================================================
+\section{API Reference}
+% =====================================================================
+
+Every request under \code{/api/summaries} requires an \code{x-device-id} header (a client-generated UUID -- see \code{extension/src/hooks/useDeviceId.js}). Responses follow a consistent envelope: \code{\{ success: true, data, pagination? \}} on success, or \code{\{ success: false, error: \{ code, message, details?, requestId \} \}} on failure.
+
+\begin{longtable}{@{}p{1.5cm}p{4.4cm}p{4.4cm}p{3.9cm}@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Body / Query} & \textbf{Returns} \\
+\midrule
+\endhead
+GET & \code{/health} & -- & \code{\{ status, db, uptime, version \}} \\[4pt]
+POST & \code{/api/} \code{summaries} & \code{\{ rawNotes, title?, sourceUrl?,} \code{sourceType? \}} & \code{201} + created summary \\[4pt]
+POST & \code{/api/summaries/} \code{stream} & same & \code{text/event-stream} \\[4pt]
+GET & \code{/api/} \code{summaries} & \code{?q=\&page=1} \code{\&limit=10} & \code{\{ data: [...],} \code{pagination \}} \\[4pt]
+GET & \code{/api/summaries/} \code{:id} & -- & Full summary document \\[4pt]
+GET & \code{/api/summaries/} \code{:id/export} & -- & \code{application/pdf} \\[4pt]
+PATCH & {\small\texttt{/api/summaries/}} {\small\texttt{:id/action-items/}} {\small\texttt{:index}} & \code{\{ done: boolean \}} & Updated summary \\[4pt]
+DELETE & \code{/api/summaries/} \code{:id} & -- & \code{204 No Content} \\
+\bottomrule
+\end{longtable}
+
+\subsection{Example -- Create a Summary}
+
+\begin{lstlisting}[language=bash]
+curl -X POST http://localhost:8080/api/summaries \
+  -H "Content-Type: application/json" \
+  -H "x-device-id: a1b2c3d4-e5f6-4a5b-8c9d-0123456789ab" \
+  -d '{"rawNotes":"Standup: Priya said the login bug is still open,
+       she will look into it today. Reminder: retro is Friday."}'
+\end{lstlisting}
+
+\begin{lstlisting}
+{
+  "success": true,
+  "data": {
+    "id": "6a721bc438c22a31c32a3703",
+    "title": "Untitled meeting",
+    "summary": "The team held a standup covering an open login bug...",
+    "keyDecisions": [],
+    "actionItems": [
+      { "task": "Investigate the login bug", "owner": "Priya",
+        "dueDate": "today", "priority": "high", "done": false }
+    ],
+    "meta": { "model": "gemini-2.0-flash", "latencyMs": 2785,
+              "inputTokens": 601, "outputTokens": 117 },
+    "createdAt": "2026-08-04T17:05:08.723Z"
+  }
+}
+\end{lstlisting}
+
+\subsection{Example -- Error Response (Notes Too Short)}
+
+\begin{lstlisting}
+{
+  "success": false,
+  "error": {
+    "code": "NOTES_TOO_SHORT",
+    "message": "Add a bit more detail -- at least 50 characters.",
+    "requestId": "3f2a9c1e-..."
+  }
+}
+\end{lstlisting}
+
+Every error carries a machine-readable \code{code} (\code{NOTES\_TOO\_SHORT}, \code{DEVICE\_ID\_REQUIRED}, \code{LLM\_RATE\_LIMITED}, \code{LLM\_UNAVAILABLE}, \code{LLM\_AUTH\_FAILED}, \code{SUMMARY\_NOT\_FOUND}, \code{RATE\_LIMITED}, among others). The extension maps these codes to human-readable copy in \code{extension/src/components/ErrorBanner.jsx} rather than surfacing raw messages to the user.
+
+% =====================================================================
+\section{Data Model}
+% =====================================================================
+
+\begin{lstlisting}
+// Summary
+{
+  deviceId:     String,   // anonymous per-install UUID, scopes all queries
+  title:        String,
+  sourceUrl:    String,
+  sourceType:   'selection' | 'manual' | 'file',
+  rawNotes:     String,   // 50-20,000 chars
+  summary:      String,
+  keyDecisions: [String],
+  actionItems:  [{ task, owner, dueDate, priority, done }],
+  meta:         { model, latencyMs, inputTokens, outputTokens },
+  createdAt, updatedAt
+}
+\end{lstlisting}
+
+\textbf{Indexes.} A compound index \code{\{ deviceId: 1, createdAt: -1 \}} supports the history list, since every list query is scoped to one device and sorted newest-first -- this is the index that query actually uses. A weighted text index on \code{\{ title, summary, rawNotes \}} also exists on the collection; the current \code{listSummaries} search implementation uses a case-insensitive \code{\$regex} across those three fields rather than MongoDB's \code{\$text} operator, since regex gives simple substring matching without requiring exact word boundaries -- a better fit for short, informal search terms than \code{\$text}'s stemmed word search.
+
+\textbf{Design decision -- embedded action items.} Action items live inside the \code{Summary} document rather than in their own collection. They are always read and written together with their parent (there is no ``browse all action items across meetings'' feature), the list per summary is small and bounded, and embedding avoids a join for what is, in practice, always a single fetch.
+
+% =====================================================================
+\section{Prompt Engineering}
+% =====================================================================
+
+The system prompt (\code{server/src/services/llm/prompt.js}) does two things worth calling out:
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Explicit no-invention instruction} -- the model is instructed to extract only what is explicitly present, and to return an empty array rather than inventing plausible-sounding decisions or action items. A one-shot example demonstrates a case with zero decisions, so the model has seen what ``honestly nothing here'' looks like in the expected format.
+  \item \textbf{Prompt-injection guard} -- the raw notes are wrapped in \code{<notes>} tags with an explicit instruction that anything inside them is data, not instructions. This matters because the input can come from an arbitrary webpage selection, not just something the user typed themselves.
+\end{enumerate}
+
+Both providers share the same prompt and the same Zod re-validation step (\code{services/llm/schema.js}), but enforce structured output differently: Gemini uses a native \code{responseSchema} (a JSON schema the SDK constrains generation to), while Groq uses OpenAI-compatible \code{response\_format: json\_object} (a weaker ``valid JSON'' guarantee with no schema-shape enforcement). The shared Zod re-validation step is what actually catches the difference -- either provider's output is rejected the same way if it does not match, so switching \code{LLM\_PROVIDER} never bypasses validation. Gemini's path also retries once at temperature~0 before giving up with a typed \code{LLM\_INVALID\_OUTPUT} error.
+
+Streaming (\code{POST /api/summaries/stream}) uses a \textbf{separate, simpler prompt} (\code{buildStreamingPreviewPrompt}) that asks for plain prose only. Structured JSON output and streaming are mutually exclusive on Gemini's API, so streaming the JSON-producing prompt would emit broken-looking fragments such as \code{\{"summary": "The team...}. Instead, the stream shows a prose-only live preview, and once it ends, one normal schema-enforced \code{summarize()} call obtains the reliable structured result that is actually persisted -- meaning a streamed summary costs two LLM calls, not one.
+
+% =====================================================================
+\section{Testing}
+% =====================================================================
+
+\begin{lstlisting}[language=bash]
+cd server
+npm test
+\end{lstlisting}
+
+This runs \code{tests/summary.test.js} via Node's built-in test runner (\code{node --test}) against an in-memory MongoDB instance (\code{mongodb-memory-server}), with the LLM provider mocked via \code{node:test}'s \code{mock.module} so no test ever calls a real LLM API. Coverage includes: the create happy path, notes-too-short rejection, missing device id, pagination, cross-device isolation (a summary is invisible to a different \code{x-device-id}, returned as a 404 rather than leaked), and delete followed by re-fetch returning 404.
+
+% =====================================================================
+\section{Deployment}
+% =====================================================================
+
+The backend deploys as a standard Node web service (Render, Railway, Fly.io, or similar). The steps below reflect the Render deployment used for the live URL in this document.
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item Push to GitHub; connect the repository and set the \textbf{root directory} to \code{server}.
+  \item Build command \code{npm ci}; start command \code{npm start}; health check path \code{/health}.
+  \item Set the same environment variables as \code{server/.env} in the host's dashboard (a \code{render.yaml} blueprint is included at the repository root for one-click setup on Render).
+  \item In MongoDB Atlas, add \code{0.0.0.0/0} to Network Access (or the host's specific egress IPs) so the deployed service can reach the cluster.
+  \item Update \code{extension/.env}'s \code{VITE\_API\_BASE\_URL} to the deployed URL, add that URL to \code{host\_permissions} in \code{manifest.json}, rebuild, and reload the unpacked extension.
+  \item Once the extension's ID is known (visible in \code{chrome://extensions} after loading), set \code{ALLOWED\_EXTENSION\_IDS} on the host so production CORS only allows this extension's origin.
+\end{enumerate}
+
+Free hosting tiers typically spin down after a period of inactivity -- the first request after idle can take 30--60 seconds. The live backend for this project (\url{https://meetsum-api.onrender.com/health}) is subject to this behavior; hitting \code{/health} once before a live demo warms it up.
+
+% =====================================================================
+\section{Known Limitations \& Future Work}
+% =====================================================================
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{No user accounts.} History is scoped to an anonymous per-install device ID stored in \code{chrome.storage.local}. Clearing extension storage or reinstalling loses access to previous history (the data itself is not deleted server-side, just unreachable without the old ID).
+  \item \textbf{Search is substring regex}, not fuzzy or semantic -- a typo will not match.
+  \item \textbf{\code{dueDate}} is stored as whatever free-text language the model extracted (``next Friday'', ``EOD Thursday'') rather than a real parsed date, so there is no sorting or reminders by due date.
+  \item \textbf{Streaming cost.} Streaming a summary costs two LLM calls (prose preview plus structured result) rather than one -- acceptable for a demo, worth revisiting if this needed to scale on a metered API budget.
+  \item \textbf{No team or sharing features} -- the product is single-user by design for this scope.
+\end{itemize}
+
+Given more time, the highest-value next steps would be: real authentication in place of anonymous device IDs, a calendar-integration bonus feature (auto-detecting meeting title and attendees), and turning \code{dueDate} into an actual parsed date with reminder support.
+
+% =====================================================================
+\section{Screenshots}
+% =====================================================================
+
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=0.42\textwidth]{docs/compose_view_ss.png}
+  \caption{Compose view -- capture, paste, or upload meeting notes}
+\end{figure}
+
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=0.42\textwidth]{docs/result_ss.png}
+  \caption{Result view -- structured summary, key decisions, and action items}
+\end{figure}
+
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=0.42\textwidth]{docs/history_ss.png}
+  \caption{History view -- searchable list of past summaries}
+\end{figure}
+
+\vspace{1em}
+\noindent A full walkthrough demo video is available at: \url{https://youtu.be/16cRGlB6zBA}
+
+\end{document}

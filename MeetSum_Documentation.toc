@@ -1,0 +1,18 @@
+\contentsline {section}{\numberline {1}Overview}{2}{section.1}%
+\contentsline {section}{\numberline {2}Architecture}{2}{section.2}%
+\contentsline {section}{\numberline {3}Technology Stack}{3}{section.3}%
+\contentsline {section}{\numberline {4}Getting Started}{3}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Backend}{3}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Extension}{3}{subsection.4.2}%
+\contentsline {section}{\numberline {5}Environment Variables}{4}{section.5}%
+\contentsline {subsection}{\numberline {5.1}\texttt {\small server/.env}}{4}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}\texttt {\small extension/.env}}{4}{subsection.5.2}%
+\contentsline {section}{\numberline {6}API Reference}{4}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Example -- Create a Summary}{5}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Example -- Error Response (Notes Too Short)}{5}{subsection.6.2}%
+\contentsline {section}{\numberline {7}Data Model}{6}{section.7}%
+\contentsline {section}{\numberline {8}Prompt Engineering}{6}{section.8}%
+\contentsline {section}{\numberline {9}Testing}{7}{section.9}%
+\contentsline {section}{\numberline {10}Deployment}{7}{section.10}%
+\contentsline {section}{\numberline {11}Known Limitations \& Future Work}{7}{section.11}%
+\contentsline {section}{\numberline {12}Screenshots}{8}{section.12}%
