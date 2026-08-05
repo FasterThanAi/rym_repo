@@ -11,7 +11,7 @@ A browser extension that summarizes meeting notes from any webpage in one click.
 
 ## Demo
 
-[![MeetSum demo video](https://img.youtube.com/vi/16cRGlB6zBA/maxresdefault.jpg)](https://www.youtube.com/watch?v=16cRGlB6zBA)
+🎬 **Watch Demo Video:** [https://www.youtube.com/watch?v=16cRGlB6zBA](https://www.youtube.com/watch?v=16cRGlB6zBA)
 
 ## Screenshots
 
