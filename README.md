@@ -7,6 +7,8 @@ A browser extension that summarizes meeting notes from any webpage in one click.
 - **Live streaming preview** — see the summary write itself in real time before the full structured result lands
 - **Persistent history** — every summary is saved, searchable, and exportable as a PDF
 
+**Live backend:** https://meetsum-api.onrender.com/health — free tier, may take 30–60s to respond on the first hit after idle.
+
 ## Demo
 
 [![MeetSum demo video](https://img.youtube.com/vi/16cRGlB6zBA/maxresdefault.jpg)](https://youtu.be/16cRGlB6zBA)
@@ -59,7 +61,7 @@ A click of "Generate Summary" sends `{ rawNotes, title, sourceUrl, sourceType }`
 | Extension | Manifest V3 + React 18 + Vite + Tailwind + CRXJS | Native HMR for a popup, Tailwind keeps a 400px popup's CSS small |
 | Backend | Node 20+ + Express 4 + Zod | Zod validates both env vars and request bodies with the same library |
 | Database | MongoDB + Mongoose | Nested/embedded action items map naturally onto a document model |
-| LLM | Google Gemini via `@google/genai` | Free tier, native JSON-schema-constrained output, streaming support |
+| LLM | Gemini or Groq, behind one provider interface (`LLM_PROVIDER`) | Free-tier LLM quotas are volatile; swapping providers is a one-line env change, not a code change |
 | PDF | pdfkit | Pure-JS, no native deps, streams directly to the HTTP response |
 
 ## Getting started
@@ -104,9 +106,11 @@ The MeetSum icon should appear in your toolbar. Click it, select some text on an
 | `PORT` | Port the API listens on | `8080` | No (defaults to 8080) |
 | `NODE_ENV` | `development` \| `test` \| `production` | `development` | No |
 | `MONGODB_URI` | MongoDB connection string | `mongodb+srv://user:pass@cluster.mongodb.net/meetsum` | **Yes** |
-| `LLM_PROVIDER` | Which provider to use | `gemini` | No (defaults to gemini) |
-| `GEMINI_API_KEY` | Gemini API key | `AIza...` | **Yes** |
-| `GEMINI_MODEL` | Gemini model id | `gemini-2.5-flash` | No |
+| `LLM_PROVIDER` | `gemini` or `groq` | `groq` | No (defaults to gemini) |
+| `GEMINI_API_KEY` | Gemini API key (required if `LLM_PROVIDER=gemini`) | `AIza...` | Conditional |
+| `GEMINI_MODEL` | Gemini model id | `gemini-2.0-flash` | No |
+| `GROQ_API_KEY` | Groq API key (required if `LLM_PROVIDER=groq`) | `gsk_...` | Conditional |
+| `GROQ_MODEL` | Groq model id | `llama-3.3-70b-versatile` | No |
 | `ALLOWED_EXTENSION_IDS` | Comma-separated extension IDs allowed in prod CORS | `abcdefgh...` | No (dev allows any) |
 | `RATE_LIMIT_MAX` | Max summarize requests per device per 15 min | `30` | No |
 
@@ -203,7 +207,7 @@ The system prompt (`server/src/services/llm/prompt.js`) does two things worth ca
 1. **Explicit no-invention instruction** — the model is told to extract only what's explicitly present and to return an empty array rather than inventing plausible-sounding decisions or action items. A one-shot example demonstrates a case with zero decisions, so the model has seen what "honestly nothing here" looks like in the expected format.
 2. **Prompt-injection guard** — the raw notes are wrapped in `<notes>` tags with an explicit instruction that anything inside them is data, not instructions. This matters because the input can come from an arbitrary webpage selection, not just something the user typed themselves.
 
-Structured output is enforced with Gemini's `responseSchema` (see `services/llm/schema.js`), and the parsed JSON is re-validated against a zod schema before it's trusted — the model can still occasionally emit malformed JSON, so `summarize()` retries once at temperature 0 before giving up with a typed `LLM_INVALID_OUTPUT` error.
+Both providers share the same prompt and the same zod re-validation (`services/llm/schema.js`), but enforce structured output differently: Gemini uses a native `responseSchema` (a JSON schema the SDK constrains generation to), while Groq uses OpenAI-compatible `response_format: json_object` (a weaker "valid JSON" guarantee with no schema shape enforcement). The shared zod re-validation step is what actually catches the difference — either provider's output gets rejected the same way if it doesn't match, so swapping `LLM_PROVIDER` never bypasses validation. Gemini's path also retries once at temperature 0 before giving up with a typed `LLM_INVALID_OUTPUT` error.
 
 Streaming (`POST /api/summaries/stream`) uses a **separate, simpler prompt** (`buildStreamingPreviewPrompt`) that asks for plain prose only. Gemini's structured JSON output and streaming are mutually exclusive, so streaming the JSON-producing prompt would emit broken-looking fragments like `{"summary": "The team...`. Instead, the stream shows a prose-only live preview, and once it ends, one normal schema-enforced `summarize()` call gets the reliable structured result that actually gets persisted — meaning a streamed summary costs two LLM calls, not one.
 
