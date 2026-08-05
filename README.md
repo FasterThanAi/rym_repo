@@ -7,6 +7,10 @@ A browser extension that summarizes meeting notes from any webpage in one click.
 - **Live streaming preview** — see the summary write itself in real time before the full structured result lands
 - **Persistent history** — every summary is saved, searchable, and exportable as a PDF
 
+## Demo
+
+[![MeetSum demo video](https://img.youtube.com/vi/16cRGlB6zBA/maxresdefault.jpg)](https://youtu.be/16cRGlB6zBA)
+
 ## Screenshots
 
 ![Compose view](docs/compose_view_ss.png)
