@@ -7,7 +7,7 @@ const envSchema = z.object({
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   LLM_PROVIDER: z.enum(['gemini', 'openai', 'groq']).default('gemini'),
   GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),
-  GEMINI_MODEL: z.string().default('gemini-3.1-flash-lite'),
+  GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
   ALLOWED_EXTENSION_IDS: z.string().optional().default(''),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
 });
