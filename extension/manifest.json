@@ -23,5 +23,5 @@
     "type": "module"
   },
   "permissions": ["activeTab", "scripting", "storage", "downloads"],
-  "host_permissions": ["http://localhost:8080/*"]
+  "host_permissions": ["http://localhost:8080/*", "https://meetsum-api.onrender.com/*"]
 }
