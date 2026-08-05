@@ -15,9 +15,8 @@ async function callGroq({ rawNotes, title }) {
     throw AppError.internal('LLM_AUTH_FAILED', 'GROQ_API_KEY is not configured.');
   }
 
-  const promptText = buildPrompt({ rawNotes, title })
-    .map((item) => item.text || item)
-    .join('\n');
+  const rawPrompt = buildPrompt({ rawNotes, title });
+  const promptText = typeof rawPrompt === 'string' ? rawPrompt : JSON.stringify(rawPrompt);
 
   const response = await fetch(GROQ_API_URL, {
     method: 'POST',
