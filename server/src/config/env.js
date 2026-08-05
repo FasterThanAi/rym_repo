@@ -6,8 +6,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   LLM_PROVIDER: z.enum(['gemini', 'openai', 'groq']).default('gemini'),
-  GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),
+  GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
+  GROQ_API_KEY: z.string().optional().default(''),
+  GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
   ALLOWED_EXTENSION_IDS: z.string().optional().default(''),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
 });

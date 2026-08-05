@@ -1,22 +1,24 @@
 import { env } from '../../config/env.js';
 import * as geminiProvider from './gemini.provider.js';
+import * as groqProvider from './groq.provider.js';
 
 /**
- * Provider registry. Add openai.provider.js / groq.provider.js here later —
- * every consumer of the LLM layer goes through getProvider(), never imports
- * a concrete provider module directly, so swapping providers is a one-line
- * env change (LLM_PROVIDER=openai) rather than a code change.
+ * Provider registry supporting Gemini & Groq LLM providers.
  */
 const providers = {
   gemini: geminiProvider,
+  groq: groqProvider,
 };
 
-/** @returns {typeof geminiProvider} */
 export function getProvider() {
-  const provider = providers[env.LLM_PROVIDER];
+  const selected = env.LLM_PROVIDER;
+  if (selected === 'groq' || (env.GROQ_API_KEY && (!env.GEMINI_API_KEY || env.LLM_PROVIDER === 'groq'))) {
+    return groqProvider;
+  }
+  const provider = providers[selected];
   if (!provider) {
     throw new Error(
-      `Unknown LLM_PROVIDER "${env.LLM_PROVIDER}". Available: ${Object.keys(providers).join(', ')}`,
+      `Unknown LLM_PROVIDER "${selected}". Available: ${Object.keys(providers).join(', ')}`,
     );
   }
   return provider;
