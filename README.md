@@ -9,10 +9,9 @@ A browser extension that summarizes meeting notes from any webpage in one click.
 
 ## Screenshots
 
-![Compose view](docs/compose.png)
-![Streaming preview](docs/streaming.png)
-![Result view](docs/result.png)
-![History view](docs/history.png)
+![Compose view](docs/compose_view_ss.png)
+![Result view](docs/result_ss.png)
+![History view](docs/history_ss.png)
 
 ## Architecture
 
