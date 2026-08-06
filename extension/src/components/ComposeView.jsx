@@ -190,7 +190,7 @@ export default function ComposeView({ deviceId }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Meeting title (optional)"
-        className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
+        className="glass-input rounded-xl px-3 py-2 text-sm"
       />
 
       <textarea
@@ -204,8 +204,8 @@ export default function ComposeView({ deviceId }) {
         onDrop={handleDrop}
         autoFocus
         placeholder="Paste your meeting notes here, capture from the page, or drop a .txt/.md file..."
-        className={`min-h-[220px] flex-1 resize-none rounded-lg border p-3 font-mono text-xs leading-relaxed outline-none focus:border-accent dark:bg-slate-900 ${
-          dragActive ? 'border-accent bg-accent/5 border-dashed' : 'border-slate-300 dark:border-slate-700'
+        className={`glass-input min-h-[220px] flex-1 resize-none rounded-xl p-3 font-mono text-xs leading-relaxed ${
+          dragActive ? 'border-accent/60 bg-accent/10 border-dashed' : ''
         }`}
       />
 
@@ -224,7 +224,7 @@ export default function ComposeView({ deviceId }) {
         disabled={!canGenerate}
         title={!canGenerate ? `Add at least ${MIN_LEN} characters to generate a summary` : undefined}
         aria-busy={loading}
-        className="w-full rounded-lg bg-accent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
+        className="glass-btn-primary w-full rounded-xl px-3 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:border-slate-300/50 disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 disabled:shadow-none dark:disabled:from-slate-700 dark:disabled:to-slate-700"
       >
         Generate Summary
       </button>
