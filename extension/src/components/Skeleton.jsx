@@ -1,5 +1,5 @@
 function Bar({ className }) {
-  return <div className={`animate-pulse rounded bg-white/50 dark:bg-white/10 ${className}`} />;
+  return <div className={`animate-pulse rounded bg-slate-200 dark:bg-slate-800 ${className}`} />;
 }
 
 /** Shimmer placeholder mirroring ResultView's layout, shown for the whole request. */

@@ -33,11 +33,11 @@ function SourceTypeIcon({ type }) {
  */
 export default function HistoryRow({ item, onOpen, onDelete }) {
   return (
-    <li className="glass-card group mx-2 mb-1.5 flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-white/50 dark:hover:bg-white/10">
+    <li className="group flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900">
       <button type="button" onClick={onOpen} className="flex flex-1 items-center gap-3 text-left">
         <span
           title={SOURCE_LABEL[item.sourceType] ?? 'Manual'}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/40 text-slate-500 backdrop-blur-sm dark:border-white/10 dark:bg-white/10 dark:text-slate-400"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
         >
           <SourceTypeIcon type={item.sourceType} />
         </span>
@@ -46,7 +46,7 @@ export default function HistoryRow({ item, onOpen, onDelete }) {
           <span className="flex items-center gap-1.5 text-xs text-slate-400">
             {formatRelativeTime(item.createdAt)}
             {item.actionItemCount > 0 && (
-              <span className="rounded-full border border-white/40 bg-white/40 px-1.5 py-0.5 backdrop-blur-sm dark:border-white/10 dark:bg-white/10">
+              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">
                 {item.actionItemCount} action{item.actionItemCount === 1 ? '' : 's'}
               </span>
             )}
@@ -57,7 +57,7 @@ export default function HistoryRow({ item, onOpen, onDelete }) {
         type="button"
         onClick={onDelete}
         aria-label={`Delete "${item.title || 'Untitled meeting'}"`}
-        className="shrink-0 rounded-lg p-1 text-slate-300 opacity-0 hover:bg-red-50/70 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-red-950/40"
+        className="shrink-0 rounded p-1 text-slate-300 opacity-0 hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-red-950"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <polyline points="3 6 5 6 21 6" />

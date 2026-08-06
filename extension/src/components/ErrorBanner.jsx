@@ -23,7 +23,7 @@ export default function ErrorBanner({ error, onRetry }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-xl border border-red-200/60 bg-red-50/70 p-3 text-sm text-red-800 backdrop-blur-md dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-200"
+      className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
     >
       <svg
         width="16"

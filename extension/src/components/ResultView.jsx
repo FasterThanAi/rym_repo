@@ -85,13 +85,13 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <section className="glass-card rounded-xl p-3">
+    <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <section>
         <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Summary</h2>
         <p className="text-sm leading-relaxed">{summary.summary}</p>
       </section>
 
-      <section className="glass-card rounded-xl p-3">
+      <section>
         <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Key Decisions</h2>
         {summary.keyDecisions?.length ? (
           <ul className="space-y-1">
@@ -109,7 +109,7 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
         )}
       </section>
 
-      <section className="glass-card rounded-xl p-3">
+      <section>
         <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Action Items</h2>
         {items.length ? (
           <ul className="space-y-2">
@@ -122,13 +122,13 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
         )}
       </section>
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-white/40 pt-3 dark:border-white/10">
+      <div className="mt-auto flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
         {exportError && <p className="text-xs text-red-500">Couldn&apos;t generate the PDF. Try again.</p>}
         <div className="flex gap-2">
           <button
             type="button"
             onClick={handleCopy}
-            className="glass-btn flex-1 rounded-xl px-3 py-2 text-sm font-medium"
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             {copied ? 'Copied!' : 'Copy as Markdown'}
           </button>
@@ -136,7 +136,7 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
             type="button"
             onClick={handleExportPdf}
             disabled={exporting}
-            className="glass-btn flex-1 rounded-xl px-3 py-2 text-sm font-medium disabled:opacity-50"
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             {exporting ? 'Exporting…' : 'Export PDF'}
           </button>
@@ -145,7 +145,7 @@ export default function ResultView({ summary, deviceId, onNewSummary, readOnly =
           <button
             type="button"
             onClick={onNewSummary}
-            className="glass-btn-primary w-full rounded-xl px-3 py-2 text-sm font-medium"
+            className="w-full rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover"
           >
             New summary
           </button>

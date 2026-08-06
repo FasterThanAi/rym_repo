@@ -12,79 +12,17 @@ body {
   font-size: 14px;
 }
 
-body {
-  background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 25%, #fdf2f8 55%, #eff6ff 80%, #f0fdfa 100%);
-}
-
-@media (prefers-color-scheme: dark) {
-  body {
-    background: linear-gradient(135deg, #0b0b16 0%, #150f22 25%, #1c1024 55%, #0d1324 80%, #081814 100%);
-    color: #e5e5e8;
-  }
-}
-
 #root {
-  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
-/* Soft decorative color blobs behind the glass shell — purely visual, this
-   is what a frosted-glass panel actually has something to blur. */
-#root::before,
-#root::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  border-radius: 9999px;
-  filter: blur(46px);
-  pointer-events: none;
-}
-#root::before {
-  top: -90px;
-  left: -70px;
-  width: 230px;
-  height: 230px;
-  background: rgba(99, 102, 241, 0.4);
-}
-#root::after {
-  bottom: -80px;
-  right: -60px;
-  width: 210px;
-  height: 210px;
-  background: rgba(236, 72, 153, 0.32);
-}
 @media (prefers-color-scheme: dark) {
-  #root::before {
-    background: rgba(99, 102, 241, 0.3);
-  }
-  #root::after {
-    background: rgba(236, 72, 153, 0.22);
-  }
-}
-
-@layer components {
-  /* Primary frosted shell — the one big panel the whole app sits on. */
-  .glass-shell {
-    @apply border border-white/60 bg-white/55 shadow-[0_8px_32px_rgba(31,38,135,0.14)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.07];
-  }
-  /* Secondary inner cards sitting on top of the shell (sections, rows). */
-  .glass-card {
-    @apply border border-white/50 bg-white/35 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05];
-  }
-  /* Inputs / textareas. */
-  .glass-input {
-    @apply border border-white/50 bg-white/45 backdrop-blur-md transition outline-none placeholder:text-slate-400 focus:border-accent/60 focus:ring-2 focus:ring-accent/20 dark:border-white/10 dark:bg-white/[0.06] dark:placeholder:text-slate-500;
-  }
-  /* Neutral glass buttons / pills. */
-  .glass-btn {
-    @apply border border-white/50 bg-white/40 backdrop-blur-md transition hover:bg-white/60 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-white/[0.12];
-  }
-  /* The one filled, gradient "press me" button style. */
-  .glass-btn-primary {
-    @apply border border-white/30 bg-gradient-to-br from-accent to-[#7c3aed] text-white shadow-[0_8px_24px_rgba(79,70,229,0.38)] backdrop-blur-md transition hover:brightness-110 active:scale-[0.98];
+  html,
+  body {
+    background-color: #0f0f12;
+    color: #e5e5e8;
   }
 }

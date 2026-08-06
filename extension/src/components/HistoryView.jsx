@@ -6,11 +6,11 @@ import HistoryRow from './HistoryRow.jsx';
 
 function SkeletonRow() {
   return (
-    <div className="glass-card mx-2 mb-1.5 flex items-center gap-3 rounded-xl px-3 py-3" aria-hidden="true">
-      <div className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-white/50 dark:bg-white/10" />
+    <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800" aria-hidden="true">
+      <div className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
       <div className="flex-1 space-y-2">
-        <div className="h-3 w-2/3 animate-pulse rounded bg-white/50 dark:bg-white/10" />
-        <div className="h-2.5 w-1/3 animate-pulse rounded bg-white/50 dark:bg-white/10" />
+        <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+        <div className="h-2.5 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
       </div>
     </div>
   );
@@ -48,7 +48,7 @@ export default function HistoryView({ deviceId }) {
   if (selectedSummary) {
     return (
       <div className="flex flex-1 flex-col overflow-y-auto">
-        <div className="border-b border-white/40 px-4 py-2 dark:border-white/10">
+        <div className="border-b border-slate-200 px-4 py-2 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setSelectedSummary(null)}
@@ -64,13 +64,13 @@ export default function HistoryView({ deviceId }) {
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto">
-      <div className="border-b border-white/40 p-3 dark:border-white/10">
+      <div className="border-b border-slate-200 p-3 dark:border-slate-800">
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search summaries..."
-          className="glass-input w-full rounded-xl px-3 py-1.5 text-sm"
+          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
         />
         {debouncedQuery && !initialLoading && (
           <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
@@ -85,7 +85,7 @@ export default function HistoryView({ deviceId }) {
       </div>
 
       {pendingDelete && (
-        <div className="mx-2 mt-2 flex items-center justify-between rounded-xl border border-amber-200/60 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 backdrop-blur-md dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
           <span>Summary deleted.</span>
           <button type="button" onClick={undoDelete} className="font-medium underline hover:no-underline">
             Undo
@@ -116,7 +116,7 @@ export default function HistoryView({ deviceId }) {
           )}
         </div>
       ) : (
-        <ul className="pt-2">
+        <ul>
           {items.map((item, index) => (
             <HistoryRow
               key={item.id}
@@ -134,7 +134,7 @@ export default function HistoryView({ deviceId }) {
             type="button"
             onClick={loadMore}
             disabled={loadingMore}
-            className="glass-btn w-full rounded-xl py-2 text-sm font-medium disabled:opacity-50"
+            className="w-full rounded-lg border border-slate-300 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             {loadingMore ? 'Loading...' : 'Load more'}
           </button>
