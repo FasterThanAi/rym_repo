@@ -2,8 +2,6 @@
 node_modules/
 
 # env
-.env
-.env.local
 .env.*.local
 
 # build output
@@ -16,9 +14,9 @@ npm-debug.log*
 
 # OS / editor
 .DS_Store
-.vscode/
 .idea/
 
 # extension build artifacts
 *.crx
 *.pem
+config.bat

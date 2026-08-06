@@ -7,8 +7,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
+    "dev": "node init && node --watch src/index.js",
+    "start": "node init && node src/index.js",
     "lint": "eslint . --ext .js",
     "test": "node --experimental-test-module-mocks --test tests/summary.test.js"
   },

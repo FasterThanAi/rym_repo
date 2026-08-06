@@ -25,14 +25,14 @@ export default function ComposeToolbar({
           <button
             type="button"
             onClick={onCaptureClick}
-            className="rounded-lg border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/5"
+            className="rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent backdrop-blur-md transition hover:bg-accent/20 active:scale-[0.98] dark:bg-accent/15"
           >
             Capture from page
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="glass-btn rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
           >
             Upload file
           </button>
@@ -45,7 +45,7 @@ export default function ComposeToolbar({
           />
         </div>
         {capturedFromHost && (
-          <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          <span className="glass-card truncate rounded-full px-2 py-0.5 text-xs text-slate-500 dark:text-slate-400">
             Captured from {capturedFromHost}
           </span>
         )}
